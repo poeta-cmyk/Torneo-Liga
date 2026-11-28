@@ -129,7 +129,7 @@ elif st.session_state.vista == "nuevo_torneo":
             if not n_t:
                 st.warning("Debe escribir un nombre para el torneo.")
             elif n_t.lower() in [k.lower() for k in st.session_state.torneos.keys()]:
-                st.error(f"Ya existe un torneo llamado '{n_t}'.")
+                st.error("Ya existe un torneo con ese nombre.")
             else:
                 st.session_state.torneos[n_t] = {
                     "nombre": n_t,
@@ -152,7 +152,7 @@ elif st.session_state.vista == "inscribir_atletas":
     t_actual = st.session_state.torneo_actual
     datos_t = st.session_state.torneos[t_actual]
 
-    st.title(f"{t_actual}")
+    st.title(t_actual)
     st.caption(f"Meta: {datos_t['meta']} pts | Rondas: {datos_t['rondas']}")
 
     if st.button("⬅ Volver al Inicio"):
@@ -169,3 +169,38 @@ elif st.session_state.vista == "inscribir_atletas":
             if not n_a:
                 st.warning("Ingrese un nombre válido.")
             elif n_a.lower() in [x.lower() for x in lista_actual]:
+                st.error("El atleta ya está inscrito.")
+            else:
+                lista_actual.append(n_a)
+                lista_actual.sort(key=lambda x: x.lower())
+                guardar_base_torneos(st.session_state.torneos)
+                st.success("Atleta agregado.")
+                st.rerun()
+
+    atletas = datos_t["atletas"]
+    st.markdown(f"**Atletas Inscritos ({len(atletas)}):**")
+    for idx, atleta in enumerate(atletas):
+        st.write(f"**{idx + 1}.** {atleta}")
+
+    if len(atletas) >= 4:
+        st.markdown("---")
+        if st.button("GENERAR PRIMERA RONDA", type="primary", use_container_width=True):
+            mesas, byes = crear_primera_ronda_azar(atletas)
+            datos_t["ronda_actual"] = 1
+            datos_t["resultados_rondas"]["1"] = {
+                "mesas": mesas,
+                "byes": byes,
+            }
+            guardar_base_torneos(st.session_state.torneos)
+            st.session_state.vista = "ronda_1"
+            st.rerun()
+
+
+# -----------------------------------------------------------------------------
+# 8. PRIMERA RONDA CON ANOTADORES
+# -----------------------------------------------------------------------------
+elif st.session_state.vista == "ronda_1":
+    t_actual = st.session_state.torneo_actual
+    datos_t = st.session_state.torneos[t_actual]
+    meta = datos_t["meta"]
+    ronda_1 = datos_t.get
