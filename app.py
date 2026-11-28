@@ -31,7 +31,7 @@ def guardar_base_torneos(torneos):
 
 
 # -----------------------------------------------------------------------------
-# 2. GENERACION DE RONDAS Y RANKING
+# 2. GENERACION DE PRIMERA RONDA (AL AZAR)
 # -----------------------------------------------------------------------------
 def crear_primera_ronda_azar(atletas):
     mezclados = list(atletas)
@@ -53,172 +53,6 @@ def crear_primera_ronda_azar(atletas):
         }
 
     return mesas, byes
-
-
-def calcular_ranking(datos_t):
-    meta = datos_t["meta"]
-    retirados = set(datos_t.get("retirados", []))
-    amonestaciones = datos_t.get("amonestaciones", {})
-    stats = {
-        j: {
-            "nombre": j,
-            "JG": 0,
-            "PF": 0,
-            "PC": 0,
-            "DIF": 0,
-            "amonestaciones": amonestaciones.get(j, 0),
-            "activo": j not in retirados,
-        }
-        for j in datos_t.get("atletas", [])
-    }
-
-    for r_data in datos_t.get("resultados_rondas", {}).values():
-        for jb in r_data.get("byes", []):
-            if jb in stats:
-                stats[jb]["JG"] += 1
-                stats[jb]["PF"] += meta
-                stats[jb]["PC"] += meta // 2
-
-        for m_data in r_data.get("mesas", {}).values():
-            pa = m_data.get("pareja_A", [])
-            pb = m_data.get("pareja_B", [])
-            pts_a = int(m_data.get("pts_A", 0))
-            pts_b = int(m_data.get("pts_B", 0))
-
-            if pts_a > pts_b:
-                for j in pa:
-                    if j in stats:
-                        stats[j]["JG"] += 1
-            elif pts_b > pts_a:
-                for j in pb:
-                    if j in stats:
-                        stats[j]["JG"] += 1
-
-            for j in pa:
-                if j in stats:
-                    stats[j]["PF"] += pts_a
-                    stats[j]["PC"] += pts_b
-            for j in pb:
-                if j in stats:
-                    stats[j]["PF"] += pts_b
-                    stats[j]["PC"] += pts_a
-
-    lista = []
-    for d in stats.values():
-        penal = d["amonestaciones"]
-        if penal > 0:
-            d["PF"] = max(0, d["PF"] - penal)
-        d["DIF"] = d["PF"] - d["PC"]
-        lista.append(d)
-
-    lista.sort(key=lambda x: (x["JG"], x["DIF"], x["PF"]), reverse=True)
-    return lista
-
-
-def crear_ronda_por_orden(datos_t):
-    ordenados = [d["nombre"] for d in calcular_ranking(datos_t) if d["activo"]]
-    residuo = len(ordenados) % 4
-    byes = ordenados[:residuo] if residuo > 0 else []
-    en_juego = ordenados[residuo:]
-
-    mesas = {}
-    num_mesas = len(en_juego) // 4
-    for m_idx in range(num_mesas):
-        base = 4 * m_idx
-        mesas[f"mesa_{m_idx + 1}"] = {
-            "pareja_A": [en_juego[base], en_juego[base + 2]],
-            "pareja_B": [en_juego[base + 1], en_juego[base + 3]],
-            "pts_A": 0,
-            "pts_B": 0,
-        }
-
-    return mesas, byes
-
-
-def render_botones_gestion(datos_t, r_str, sufijo):
-    c1, c2, c3 = st.columns(3)
-    with c1:
-        if st.button("Ver Ranking", key=f"btn_rank_{sufijo}", use_container_width=True):
-            st.session_state.ver_ranking = not st.session_state.get("ver_ranking", False)
-    with c2:
-        if st.button("Retirados", key=f"btn_ret_{sufijo}", use_container_width=True):
-            st.session_state.ver_ret = not st.session_state.get("ver_ret", False)
-    with c3:
-        if st.button("Amonestaciones", key=f"btn_amon_{sufijo}", use_container_width=True):
-            st.session_state.ver_amon = not st.session_state.get("ver_amon", False)
-
-    if st.session_state.get("ver_ranking", False):
-        st.markdown("### Tabla de Posiciones Acumulada")
-        st.dataframe(calcular_ranking(datos_t), use_container_width=True)
-
-    if st.session_state.get("ver_ret", False):
-        st.markdown("### Gestión de Atletas Retirados")
-        datos_t.setdefault("retirados", [])
-        j_ret_sel = st.selectbox(
-            "Seleccione Atleta:", datos_t["atletas"], key=f"sel_ret_{sufijo}"
-        )
-        col_n, col_e = st.columns(2)
-        with col_n:
-            if st.button(
-                "Retiro Normal (Fin de Ronda)",
-                key=f"ret_norm_{sufijo}",
-                use_container_width=True,
-            ):
-                if j_ret_sel not in datos_t["retirados"]:
-                    datos_t["retirados"].append(j_ret_sel)
-                    guardar_base_torneos(st.session_state.torneos)
-                    st.success(f"{j_ret_sel} retirado.")
-                    st.rerun()
-        with col_e:
-            if st.button(
-                "Expulsión (Forfeit 0-Meta)",
-                key=f"ret_exp_{sufijo}",
-                use_container_width=True,
-            ):
-                if j_ret_sel not in datos_t["retirados"]:
-                    datos_t["retirados"].append(j_ret_sel)
-                    meta = datos_t["meta"]
-                    for d_m in (
-                        datos_t.get("resultados_rondas", {})
-                        .get(r_str, {})
-                        .get("mesas", {})
-                        .values()
-                    ):
-                        if j_ret_sel in d_m["pareja_A"]:
-                            d_m["pts_A"] = 0
-                            d_m["pts_B"] = meta
-                        elif j_ret_sel in d_m["pareja_B"]:
-                            d_m["pts_A"] = meta
-                            d_m["pts_B"] = 0
-                    guardar_base_torneos(st.session_state.torneos)
-                    st.error(f"{j_ret_sel} expulsado con marcador 0-{meta}.")
-                    st.rerun()
-
-    if st.session_state.get("ver_amon", False):
-        st.markdown("### Registro de Amonestaciones")
-        datos_t.setdefault("amonestaciones", {})
-        col_j, col_p = st.columns(2)
-        with col_j:
-            j_sel = st.selectbox(
-                "Seleccione Atleta:", datos_t["atletas"], key=f"sel_amon_{sufijo}"
-            )
-        with col_p:
-            pts_penal = st.number_input(
-                "Puntos de Penalización:",
-                min_value=0,
-                value=int(datos_t["amonestaciones"].get(j_sel, 0)),
-                step=10,
-                key=f"num_amon_{sufijo}",
-            )
-        if st.button(
-            "Aplicar Penalización",
-            key=f"apli_amon_{sufijo}",
-            use_container_width=True,
-        ):
-            datos_t["amonestaciones"][j_sel] = pts_penal
-            guardar_base_torneos(st.session_state.torneos)
-            st.success(f"Penalización de {j_sel}: {pts_penal} pts.")
-            st.rerun()
 
 
 # -----------------------------------------------------------------------------
@@ -292,3 +126,62 @@ elif st.session_state.vista == "nuevo_torneo":
 
         if st.form_submit_button("INICIAR TORNEO", type="primary"):
             n_t = nombre_torneo.strip()
+            if not n_t:
+                st.warning("Debe escribir un nombre para el torneo.")
+            elif n_t.lower() in [k.lower() for k in st.session_state.torneos.keys()]:
+                st.error(f"Ya existe un torneo llamado '{n_t}'.")
+            else:
+                st.session_state.torneos[n_t] = {
+                    "nombre": n_t,
+                    "meta": meta_puntos,
+                    "rondas": cant_rondas,
+                    "atletas": [],
+                    "ronda_actual": 1,
+                    "resultados_rondas": {},
+                }
+                guardar_base_torneos(st.session_state.torneos)
+                st.session_state.torneo_actual = n_t
+                st.session_state.vista = "inscribir_atletas"
+                st.rerun()
+
+
+# -----------------------------------------------------------------------------
+# 7. INSCRIPCION DE ATLETAS (ORDEN ALFABETICO)
+# -----------------------------------------------------------------------------
+elif st.session_state.vista == "inscribir_atletas":
+    t_actual = st.session_state.torneo_actual
+    datos_t = st.session_state.torneos[t_actual]
+
+    st.title(f"{t_actual}")
+    st.caption(f"Meta: {datos_t['meta']} pts | Rondas: {datos_t['rondas']}")
+
+    if st.button("⬅ Volver al Inicio"):
+        st.session_state.vista = "puerta"
+        st.rerun()
+
+    st.markdown("### Inscripción de Atletas")
+
+    with st.form("form_agregar_atleta", clear_on_submit=True):
+        nuevo_atleta = st.text_input("Nombre del Atleta:")
+        if st.form_submit_button("Agregar Atleta"):
+            n_a = nuevo_atleta.strip()
+            lista_actual = datos_t["atletas"]
+            if not n_a:
+                st.warning("Ingrese un nombre válido.")
+            elif n_a.lower() in [x.lower() for x in lista_actual]:
+                st.error(f"El atleta '{n_a}' ya está inscrito.")
+            else:
+                lista_actual.append(n_a)
+                lista_actual.sort(key=lambda x: x.lower())
+                guardar_base_torneos(st.session_state.torneos)
+                st.success(f"Atleta '{n_a}' agregado.")
+                st.rerun()
+
+    atletas = datos_t["atletas"]
+    st.markdown(f"**Atletas Inscritos ({len(atletas)}):**")
+    for idx, atleta in enumerate(atletas):
+        st.write(f"**{idx + 1}.** {atleta}")
+
+    if len(atletas) >= 4:
+        st.markdown("---")
+        if st.button("GENERAR PRIMERA RONDA", type
