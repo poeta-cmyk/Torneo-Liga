@@ -68,6 +68,8 @@ if "torneo_actual" not in st.session_state:
     st.session_state.torneo_actual = None
 if "torneo_a_eliminar" not in st.session_state:
     st.session_state.torneo_a_eliminar = None
+if "modalidad_nuevo_torneo" not in st.session_state:
+    st.session_state.modalidad_nuevo_torneo = "Torneo Liga"
 
 
 # -----------------------------------------------------------------------------
@@ -103,6 +105,29 @@ if st.session_state.vista == "puerta":
             st.rerun()
     with col2:
         if st.button("NUEVO TORNEO", type="primary", use_container_width=True):
+            st.session_state.vista = "tipo_nuevo_torneo"
+            st.rerun()
+
+
+# -----------------------------------------------------------------------------
+# 5B. SELECCION DE MODALIDAD DE NUEVO TORNEO
+# -----------------------------------------------------------------------------
+elif st.session_state.vista == "tipo_nuevo_torneo":
+    st.title("Nuevo Torneo")
+    if st.button("⬅ Volver al Inicio"):
+        st.session_state.vista = "puerta"
+        st.rerun()
+
+    st.markdown("### Seleccione la modalidad")
+    col_rel, col_lig = st.columns(2)
+    with col_rel:
+        if st.button("TORNEO RELAMPAGO", use_container_width=True):
+            st.session_state.modalidad_nuevo_torneo = "Torneo Relámpago"
+            st.session_state.vista = "nuevo_torneo"
+            st.rerun()
+    with col_lig:
+        if st.button("TORNEO LIGA", type="primary", use_container_width=True):
+            st.session_state.modalidad_nuevo_torneo = "Torneo Liga"
             st.session_state.vista = "nuevo_torneo"
             st.rerun()
 
@@ -111,7 +136,8 @@ if st.session_state.vista == "puerta":
 # 6. CREAR NUEVO TORNEO
 # -----------------------------------------------------------------------------
 elif st.session_state.vista == "nuevo_torneo":
-    st.title("Nuevo Torneo")
+    modalidad = st.session_state.get("modalidad_nuevo_torneo", "Torneo Liga")
+    st.title(f"Nuevo Torneo — {modalidad}")
     if st.button("⬅ Volver al Inicio"):
         st.session_state.vista = "puerta"
         st.rerun()
@@ -133,6 +159,7 @@ elif st.session_state.vista == "nuevo_torneo":
             else:
                 st.session_state.torneos[n_t] = {
                     "nombre": n_t,
+                    "modalidad": modalidad,
                     "meta": meta_puntos,
                     "rondas": cant_rondas,
                     "atletas": [],
@@ -151,9 +178,10 @@ elif st.session_state.vista == "nuevo_torneo":
 elif st.session_state.vista == "inscribir_atletas":
     t_actual = st.session_state.torneo_actual
     datos_t = st.session_state.torneos[t_actual]
+    mod_txt = f" | {datos_t['modalidad']}" if datos_t.get("modalidad") else ""
 
     st.title(t_actual)
-    st.caption(f"Meta: {datos_t['meta']} pts | Rondas: {datos_t['rondas']}")
+    st.caption(f"Meta: {datos_t['meta']} pts | Rondas: {datos_t['rondas']}{mod_txt}")
 
     if st.button("⬅ Volver al Inicio"):
         st.session_state.vista = "puerta"
@@ -203,4 +231,119 @@ elif st.session_state.vista == "ronda_1":
     t_actual = st.session_state.torneo_actual
     datos_t = st.session_state.torneos[t_actual]
     meta = datos_t["meta"]
-    ronda_1 = datos_t.get
+    ronda_1 = datos_t.get("resultados_rondas", {}).get("1", {})
+    mesas = ronda_1.get("mesas", {})
+    byes = ronda_1.get("byes", [])
+    mod_txt = f" | {datos_t['modalidad']}" if datos_t.get("modalidad") else ""
+
+    st.title(f"{t_actual} — Ronda 1")
+    st.caption(f"Meta: {meta} pts | Rondas: {datos_t['rondas']}{mod_txt}")
+
+    if st.button("⬅ Volver al Inicio"):
+        st.session_state.vista = "puerta"
+        st.rerun()
+
+    st.markdown("### Mesas de Juego - Ronda 1")
+    for m_key, m_data in mesas.items():
+        num_mesa = m_key.split("_")[1]
+        p_a = m_data["pareja_A"]
+        p_b = m_data["pareja_B"]
+
+        with st.container(border=True):
+            st.markdown(
+                f"**Mesa {num_mesa}:** {p_a[0]} y {p_a[1]}  vs  {p_b[0]} y {p_b[1]}"
+            )
+            col_a, col_b = st.columns(2)
+            with col_a:
+                pts_a = st.number_input(
+                    f"Puntos Pareja A (Mesa {num_mesa})",
+                    min_value=0,
+                    max_value=meta,
+                    value=int(m_data.get("pts_A", 0)),
+                    key=f"r1_pts_A_{t_actual}_{m_key}",
+                )
+            with col_b:
+                pts_b = st.number_input(
+                    f"Puntos Pareja B (Mesa {num_mesa})",
+                    min_value=0,
+                    max_value=meta,
+                    value=int(m_data.get("pts_B", 0)),
+                    key=f"r1_pts_B_{t_actual}_{m_key}",
+                )
+
+            if m_data.get("pts_A") != pts_a or m_data.get("pts_B") != pts_b:
+                m_data["pts_A"] = pts_a
+                m_data["pts_B"] = pts_b
+                guardar_base_torneos(st.session_state.torneos)
+
+    if byes:
+        st.markdown("### Descansos (Bye)")
+        for jb in byes:
+            st.info(f"Jugador libre (Bye): {jb}")
+
+
+# -----------------------------------------------------------------------------
+# 9. BASE DE DATOS DE TORNEOS GUARDADOS
+# -----------------------------------------------------------------------------
+elif st.session_state.vista == "lista_torneos":
+    st.title("Torneos Guardados")
+    if st.button("⬅ Volver al Inicio"):
+        st.session_state.torneo_a_eliminar = None
+        st.session_state.vista = "puerta"
+        st.rerun()
+
+    if not st.session_state.torneos:
+        st.info("Aún no hay torneos registrados en la base de datos.")
+    else:
+        for nombre, info in list(st.session_state.torneos.items()):
+            col_abrir, col_borrar = st.columns([4, 1])
+            mod_label = f" [{info['modalidad']}]" if info.get("modalidad") else ""
+            etiqueta = (
+                f"📂 {nombre}{mod_label} — Meta: {info['meta']} pts | Rondas: {info['rondas']} | "
+                f"Atletas: {len(info.get('atletas', []))}"
+            )
+            with col_abrir:
+                if st.button(etiqueta, key=f"abrir_{nombre}", use_container_width=True):
+                    st.session_state.torneo_actual = nombre
+                    if "1" in info.get("resultados_rondas", {}):
+                        st.session_state.vista = "ronda_1"
+                    else:
+                        st.session_state.vista = "inscribir_atletas"
+                    st.rerun()
+            with col_borrar:
+                if st.button(
+                    "🗑️ Eliminar",
+                    key=f"req_del_{nombre}",
+                    use_container_width=True,
+                ):
+                    st.session_state.torneo_a_eliminar = nombre
+                    st.rerun()
+
+        if st.session_state.torneo_a_eliminar:
+            t_del = st.session_state.torneo_a_eliminar
+            st.markdown("---")
+            st.warning("Está a punto de eliminar permanentemente este torneo.")
+            clave_confirm = st.text_input(
+                "Clave de autorización:", type="password", key="clave_borrar_torneo"
+            )
+            c_conf, c_canc = st.columns(2)
+            with c_conf:
+                if st.button(
+                    "Confirmar Eliminación",
+                    type="primary",
+                    use_container_width=True,
+                ):
+                    if clave_confirm == CLAVE_ACCESO:
+                        del st.session_state.torneos[t_del]
+                        guardar_base_torneos(st.session_state.torneos)
+                        if st.session_state.torneo_actual == t_del:
+                            st.session_state.torneo_actual = None
+                        st.session_state.torneo_a_eliminar = None
+                        st.success("Torneo eliminado.")
+                        st.rerun()
+                    else:
+                        st.error("Clave incorrecta.")
+            with c_canc:
+                if st.button("Cancelar", use_container_width=True):
+                    st.session_state.torneo_a_eliminar = None
+                    st.rerun()
