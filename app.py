@@ -129,4 +129,43 @@ elif st.session_state.vista == "nuevo_torneo":
             if not n_t:
                 st.warning("Debe escribir un nombre para el torneo.")
             elif n_t.lower() in [k.lower() for k in st.session_state.torneos.keys()]:
-                st.error(f"
+                st.error(f"Ya existe un torneo llamado '{n_t}'.")
+            else:
+                st.session_state.torneos[n_t] = {
+                    "nombre": n_t,
+                    "meta": meta_puntos,
+                    "rondas": cant_rondas,
+                    "atletas": [],
+                    "ronda_actual": 1,
+                    "resultados_rondas": {},
+                }
+                guardar_base_torneos(st.session_state.torneos)
+                st.session_state.torneo_actual = n_t
+                st.session_state.vista = "inscribir_atletas"
+                st.rerun()
+
+
+# -----------------------------------------------------------------------------
+# 7. INSCRIPCION DE ATLETAS (ORDEN ALFABETICO)
+# -----------------------------------------------------------------------------
+elif st.session_state.vista == "inscribir_atletas":
+    t_actual = st.session_state.torneo_actual
+    datos_t = st.session_state.torneos[t_actual]
+
+    st.title(f"{t_actual}")
+    st.caption(f"Meta: {datos_t['meta']} pts | Rondas: {datos_t['rondas']}")
+
+    if st.button("⬅ Volver al Inicio"):
+        st.session_state.vista = "puerta"
+        st.rerun()
+
+    st.markdown("### Inscripción de Atletas")
+
+    with st.form("form_agregar_atleta", clear_on_submit=True):
+        nuevo_atleta = st.text_input("Nombre del Atleta:")
+        if st.form_submit_button("Agregar Atleta"):
+            n_a = nuevo_atleta.strip()
+            lista_actual = datos_t["atletas"]
+            if not n_a:
+                st.warning("Ingrese un nombre válido.")
+            elif n_a.lower() in [x.lower() for x in lista_actual]:
