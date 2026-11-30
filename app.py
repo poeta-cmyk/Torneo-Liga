@@ -113,15 +113,13 @@ if st.session_state.vista == "puerta":
 # 5B. SELECCION DE MODALIDAD DE NUEVO TORNEO
 # -----------------------------------------------------------------------------
 elif st.session_state.vista == "tipo_nuevo_torneo":
-    st.title("Nuevo Torneo")
-    if st.button("⬅ Volver al Inicio"):
-        st.session_state.vista = "puerta"
-        st.rerun()
+    st.title("Torneo Liga")
+    st.markdown("*Sistema creado por Franz Lameda*")
+    st.markdown("### Seleccione una opción")
 
-    st.markdown("### Seleccione la modalidad")
     col_rel, col_lig = st.columns(2)
     with col_rel:
-        if st.button("TORNEO RELAMPAGO", use_container_width=True):
+        if st.button("TORNEO RELÁMPAGO", use_container_width=True):
             st.session_state.modalidad_nuevo_torneo = "Torneo Relámpago"
             st.session_state.vista = "nuevo_torneo"
             st.rerun()
