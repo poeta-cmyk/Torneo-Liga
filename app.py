@@ -237,9 +237,15 @@ elif st.session_state.vista == "ronda_1":
     st.title(f"{t_actual} — Ronda 1")
     st.caption(f"Meta: {meta} pts | Rondas: {datos_t['rondas']}{mod_txt}")
 
-    if st.button("⬅ Volver al Inicio"):
-        st.session_state.vista = "puerta"
-        st.rerun()
+    col_top_1, col_top_2, col_top_3 = st.columns(3)
+    with col_top_1:
+        st.button("RANKING", use_container_width=True, key="btn_r1_ranking")
+    with col_top_2:
+        st.button("AMONESTACIONES", use_container_width=True, key="btn_r1_amonestaciones")
+    with col_top_3:
+        if st.button("⬅ Volver al Inicio", use_container_width=True, key="btn_r1_inicio"):
+            st.session_state.vista = "puerta"
+            st.rerun()
 
     st.markdown("### Mesas de Juego - Ronda 1")
     for m_key, m_data in mesas.items():
@@ -278,6 +284,13 @@ elif st.session_state.vista == "ronda_1":
         st.markdown("### Descansos (Bye)")
         for jb in byes:
             st.info(f"Jugador libre (Bye): {jb}")
+
+    st.markdown("---")
+    col_bot_1, col_bot_2 = st.columns(2)
+    with col_bot_1:
+        st.button("VOLVER ATRÁS", use_container_width=True, key="btn_r1_volver_atras")
+    with col_bot_2:
+        st.button("SIGUIENTE RONDA", type="primary", use_container_width=True, key="btn_r1_siguiente_ronda")
 
 
 # -----------------------------------------------------------------------------
