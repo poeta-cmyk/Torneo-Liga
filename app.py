@@ -38,8 +38,9 @@ def crear_primera_ronda_azar(atletas):
     random.shuffle(mezclados)
 
     residuo = len(mezclados) % 4
-    byes = mezclados[:residuo] if residuo > 0 else []
-    en_juego = mezclados[residuo:]
+    num_en_juego = len(mezclados) - residuo
+    en_juego = mezclados[:num_en_juego]
+    byes = mezclados[num_en_juego:] if residuo > 0 else []
 
     mesas = {}
     num_mesas = len(en_juego) // 4
@@ -52,7 +53,131 @@ def crear_primera_ronda_azar(atletas):
             "pts_B": 0,
         }
 
-    return mesas, byes
+    return mesas, byes, mezclados
+
+
+# -----------------------------------------------------------------------------
+# 2B. CALCULO DE RANKING POR RONDA
+# -----------------------------------------------------------------------------
+def obtener_orden_sorteo_r1(datos_t):
+    r1 = datos_t.get("resultados_rondas", {}).get("1", {})
+    if "orden_sorteo" in r1 and r1["orden_sorteo"]:
+        return list(r1["orden_sorteo"])
+
+    orden = []
+    mesas = r1.get("mesas", {})
+    for m_key in sorted(mesas.keys(), key=lambda k: int(k.split("_")[1])):
+        pa = mesas[m_key].get("pareja_A", [])
+        pb = mesas[m_key].get("pareja_B", [])
+        if len(pa) == 2 and len(pb) == 2:
+            orden.extend([pa[0], pb[0], pa[1], pb[1]])
+    for jb in r1.get("byes", []):
+        if jb not in orden:
+            orden.append(jb)
+    for a in datos_t.get("atletas", []):
+        if a not in orden:
+            orden.append(a)
+    return orden
+
+
+def calcular_ranking(datos_t):
+    meta = int(datos_t.get("meta", 200))
+    pts_bye_contra = meta // 2
+    ronda_actual = int(datos_t.get("ronda_actual", 1))
+    resultados = datos_t.get("resultados_rondas", {})
+
+    orden_previo = obtener_orden_sorteo_r1(datos_t)
+    stats = {
+        a: {"jg": 0, "jp": 0, "p_favor": 0, "p_contra": 0}
+        for a in orden_previo
+    }
+
+    ranking_lista = []
+
+    for r_num in range(1, ronda_actual + 1):
+        r_data = resultados.get(str(r_num), {})
+        if not r_data:
+            continue
+
+        orden_entrada = r_data.get("orden_entrada")
+        if orden_entrada:
+            orden_previo = list(orden_entrada)
+
+        pos_entrada = {a: idx for idx, a in enumerate(orden_previo)}
+
+        # Sumar resultados de mesas iniciadas (distintas de 0 vs 0)
+        for m_data in r_data.get("mesas", {}).values():
+            pts_a = int(m_data.get("pts_A", 0))
+            pts_b = int(m_data.get("pts_B", 0))
+            if pts_a == 0 and pts_b == 0:
+                continue
+
+            pa = m_data.get("pareja_A", [])
+            pb = m_data.get("pareja_B", [])
+            gano_a = pts_a > pts_b
+            gano_b = pts_b > pts_a
+
+            for j in pa:
+                if j in stats:
+                    stats[j]["p_favor"] += pts_a
+                    stats[j]["p_contra"] += pts_b
+                    if gano_a:
+                        stats[j]["jg"] += 1
+                    elif gano_b:
+                        stats[j]["jp"] += 1
+
+            for j in pb:
+                if j in stats:
+                    stats[j]["p_favor"] += pts_b
+                    stats[j]["p_contra"] += pts_a
+                    if gano_b:
+                        stats[j]["jg"] += 1
+                    elif gano_a:
+                        stats[j]["jp"] += 1
+
+        # Sumar Bye de la ronda (1 JG, Meta a favor, Meta/2 en contra)
+        for jb in r_data.get("byes", []):
+            if jb in stats:
+                stats[jb]["jg"] += 1
+                stats[jb]["p_favor"] += meta
+                stats[jb]["p_contra"] += pts_bye_contra
+
+        filas = []
+        for a in orden_previo:
+            st_a = stats[a]
+            jg = st_a["jg"]
+            jp = st_a["jp"]
+            jj = jg + jp
+            ave = int(round((jg / jj) * 1000)) if jj > 0 else 0
+            p_fav = st_a["p_favor"]
+            p_con = st_a["p_contra"]
+            dif = p_fav - p_con
+
+            filas.append(
+                {
+                    "atleta": a,
+                    "jg": jg,
+                    "jp": jp,
+                    "jj": jj,
+                    "ave": ave,
+                    "p_favor": p_fav,
+                    "p_contra": p_con,
+                    "dif": dif,
+                    "pos_entrada": pos_entrada.get(a, 9999),
+                }
+            )
+
+        # Baremo: 1) JG -> 2) DIF -> 3) P+ -> 4) Posicion de entrada de la ronda
+        filas.sort(
+            key=lambda x: (-x["jg"], -x["dif"], -x["p_favor"], x["pos_entrada"])
+        )
+        ranking_lista = filas
+        orden_previo = [f["atleta"] for f in ranking_lista]
+
+    for idx, f in enumerate(ranking_lista):
+        f["pos"] = idx + 1
+
+    return ranking_lista
 
 
 # -----------------------------------------------------------------------------
@@ -211,11 +336,13 @@ elif st.session_state.vista == "inscribir_atletas":
     if len(atletas) >= 4:
         st.markdown("---")
         if st.button("GENERAR PRIMERA RONDA", type="primary", use_container_width=True):
-            mesas, byes = crear_primera_ronda_azar(atletas)
+            mesas, byes, orden_sorteo = crear_primera_ronda_azar(atletas)
             datos_t["ronda_actual"] = 1
             datos_t["resultados_rondas"]["1"] = {
                 "mesas": mesas,
                 "byes": byes,
+                "orden_sorteo": orden_sorteo,
+                "orden_entrada": orden_sorteo,
             }
             guardar_base_torneos(st.session_state.torneos)
             st.session_state.vista = "ronda_1"
@@ -239,7 +366,9 @@ elif st.session_state.vista == "ronda_1":
 
     col_top_1, col_top_2, col_top_3 = st.columns(3)
     with col_top_1:
-        st.button("RANKING", use_container_width=True, key="btn_r1_ranking")
+        if st.button("RANKING", use_container_width=True, key="btn_r1_ranking"):
+            st.session_state.vista = "ranking"
+            st.rerun()
     with col_top_2:
         st.button("AMONESTACIONES", use_container_width=True, key="btn_r1_amonestaciones")
     with col_top_3:
@@ -291,6 +420,41 @@ elif st.session_state.vista == "ronda_1":
         st.button("VOLVER ATRÁS", use_container_width=True, key="btn_r1_volver_atras")
     with col_bot_2:
         st.button("SIGUIENTE RONDA", type="primary", use_container_width=True, key="btn_r1_siguiente_ronda")
+
+
+# -----------------------------------------------------------------------------
+# 8B. TABLA DE POSICIONES (RANKING)
+# -----------------------------------------------------------------------------
+elif st.session_state.vista == "ranking":
+    t_actual = st.session_state.torneo_actual
+    datos_t = st.session_state.torneos[t_actual]
+    meta = datos_t["meta"]
+    ronda_actual = int(datos_t.get("ronda_actual", 1))
+    mod_txt = f" | {datos_t['modalidad']}" if datos_t.get("modalidad") else ""
+
+    st.title(f"{t_actual} — Ranking (Ronda {ronda_actual})")
+    st.caption(f"Meta: {meta} pts | Rondas: {datos_t['rondas']}{mod_txt}")
+
+    if st.button("⬅ Volver a la Ronda", type="primary"):
+        st.session_state.vista = "ronda_1"
+        st.rerun()
+
+    ranking = calcular_ranking(datos_t)
+    tabla_mostrar = [
+        {
+            "Pos.": f"P{fila['pos']}",
+            "Atleta": fila["atleta"],
+            "JG": fila["jg"],
+            "JP": fila["jp"],
+            "AVE": fila["ave"],
+            "P+": fila["p_favor"],
+            "P-": fila["p_contra"],
+            "DIF": fila["dif"],
+        }
+        for fila in ranking
+    ]
+
+    st.dataframe(tabla_mostrar, use_container_width=True, hide_index=True)
 
 
 # -----------------------------------------------------------------------------
