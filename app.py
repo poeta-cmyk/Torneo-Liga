@@ -9,8 +9,8 @@ import streamlit as st
 st.set_page_config(page_title="Torneo Relámpago - Dominó", layout="wide")
 
 ARCHIVO_ESTADO = "torneos_estado.json"
-CLAVE_ACCESO = os.getenv("DOMINO_CLAVE_ACCESO", "domino2026")
-CLAVE_ELIMINAR = os.getenv("DOMINO_CLAVE_ELIMINAR", "borrar2026")
+CLAVE_ACCESO = os.getenv("DOMINO_CLAVE_ACCESO", "POETA1479")
+CLAVE_ELIMINAR = os.getenv("DOMINO_CLAVE_ELIMINAR", "POETA1479")
 
 
 def _sincronizar_github(contenido_texto: str) -> None:
@@ -57,7 +57,6 @@ def _sincronizar_github(contenido_texto: str) -> None:
         with urllib.request.urlopen(req_put, timeout=8):
             pass
     except Exception:
-        # Nunca interrumpe el flujo si no hay red o el token no está configurado
         pass
 
 
@@ -123,7 +122,6 @@ def ordenar_ranking(atletas: list[dict], ronda_actual: int) -> list[dict]:
         ave = calcular_ave(a)
         dif = a["p_mas"] - a["p_menos"]
         p_mas = a["p_mas"]
-        # En Ronda 1 usa sorteo inicial; desde Ronda 2 en adelante usa posición de entrada de la ronda anterior
         desempate_pos = a["sorteo_inicial"] if ronda_actual == 1 else a["pos_ronda_anterior"]
         return (-a["jg"], -ave, -dif, -p_mas, desempate_pos)
 
@@ -156,7 +154,6 @@ def generar_ronda(torneo: dict, num_ronda: int, es_ronda_1: bool) -> dict:
 
     bye_atleta = None
     if len(orden) % 2 == 1:
-        # Viaja desde el final hacia arriba entre quienes no hayan descansado previamente
         candidato_idx = None
         for i in range(len(orden) - 1, -1, -1):
             if orden[i]["byes"] == 0:
@@ -167,13 +164,11 @@ def generar_ronda(torneo: dict, num_ronda: int, es_ronda_1: bool) -> dict:
         bye_atleta = orden.pop(candidato_idx)
         aplicar_bono_bye(bye_atleta, meta)
 
-    # Armar bloques de 4 (P1 y P3 vs P2 y P4)
     mesas = []
     pool = orden[:]
     mesa_num = 1
     while len(pool) >= 4:
         p1 = pool.pop(0)
-        # Elegir P2 intentando evitar repetición de compañero con P1
         idx_p2 = 0
         for i, cand in enumerate(pool):
             if cand["nombre"] not in p1["companeros"]:
@@ -214,7 +209,6 @@ def generar_ronda(torneo: dict, num_ronda: int, es_ronda_1: bool) -> dict:
         )
         mesa_num += 1
 
-    # Si sobran 2 jugadores (caso extremo de < 4 o resto 2), mesa corta de 2
     if len(pool) == 2:
         a_left, a_right = pool[0], pool[1]
         mesas.append(
@@ -245,7 +239,6 @@ def aplicar_resultado_mesa(torneo: dict, mesa: dict, pts_13: int, pts_24: int) -
     lado_13 = [n for n in [mesa["p1"], mesa["p3"]] if n]
     lado_24 = [n for n in [mesa["p2"], mesa["p4"]] if n]
 
-    # Revertir si ya estaba aplicada antes de re-aplicar
     if mesa.get("aplicada"):
         prev_13 = mesa["pts_13"]
         prev_24 = mesa["pts_24"]
@@ -295,7 +288,6 @@ def aplicar_resultado_mesa(torneo: dict, mesa: dict, pts_13: int, pts_24: int) -
     mesa["aplicada"] = True
 
 
-# --- Inicialización de sesión ---
 if "autenticado" not in st.session_state:
     st.session_state.autenticado = False
 if "vista" not in st.session_state:
@@ -310,7 +302,6 @@ if "confirmar_borrar_id" not in st.session_state:
     st.session_state.confirmar_borrar_id = None
 
 
-# --- Pantalla de Contraseña ---
 if not st.session_state.autenticado:
     st.title("Acceso al Sistema de Torneos")
     st.caption("Sistema creado por Franz Lameda")
@@ -325,7 +316,6 @@ if not st.session_state.autenticado:
     st.stop()
 
 
-# --- Vista: Inicio ---
 if st.session_state.vista == "inicio":
     st.title("Torneo Relámpago")
     st.caption("Sistema creado por Franz Lameda")
@@ -342,7 +332,6 @@ if st.session_state.vista == "inicio":
             st.rerun()
 
 
-# --- Vista: TORNEOS (Guardados) ---
 elif st.session_state.vista == "torneos":
     st.title("TORNEOS GUARDADOS")
     if st.button("← Volver al Inicio"):
@@ -394,7 +383,6 @@ elif st.session_state.vista == "torneos":
                             st.rerun()
 
 
-# --- Vista: Selección de Modalidad ---
 elif st.session_state.vista == "modalidad":
     st.title("NUEVO TORNEO — Modalidad")
     if st.button("← Volver al Inicio"):
@@ -412,7 +400,6 @@ elif st.session_state.vista == "modalidad":
             st.info("La modalidad LIGA queda reservada para su etapa posterior. Seleccione RELÁMPAGO para continuar.")
 
 
-# --- Vista: Configuración Relámpago y Registro de Atletas ---
 elif st.session_state.vista == "config_relampago":
     st.title("Configurar Torneo Relámpago")
     if st.button("← Volver a Modalidad"):
@@ -440,7 +427,6 @@ elif st.session_state.vista == "config_relampago":
             for x in linea.split(",")
             if x.strip()
         ]
-        # Eliminar duplicados preservando orden alfabético
         nombres = sorted(list(dict.fromkeys(brutos)), key=str.lower)
         if len(nombres) < 4:
             st.error("Ingrese al menos 4 atletas para iniciar el torneo.")
@@ -459,120 +445,3 @@ elif st.session_state.vista == "config_relampago":
                 "atletas": atletas_obj,
                 "rondas": [],
             }
-            ronda_1 = generar_ronda(nuevo_torneo, num_ronda=1, es_ronda_1=True)
-            nuevo_torneo["rondas"].append(ronda_1)
-
-            st.session_state.torneos.append(nuevo_torneo)
-            st.session_state.torneo_activo_id = nuevo_torneo["id"]
-            persistir_ahora()
-            st.session_state.vista = "gestion"
-            st.rerun()
-
-
-# --- Vista: Gestión de Torneo, Mesas y Ranking ---
-elif st.session_state.vista == "gestion":
-    torneo = obtener_torneo_activo()
-    if torneo is None:
-        st.warning("No se encontró el torneo seleccionado.")
-        if st.button("Ir a TORNEOS"):
-            st.session_state.vista = "torneos"
-            st.rerun()
-        st.stop()
-
-    col_nav1, col_nav2 = st.columns([2, 8])
-    with col_nav1:
-        if st.button("← TORNEOS", use_container_width=True):
-            persistir_ahora()
-            st.session_state.vista = "torneos"
-            st.rerun()
-    with col_nav2:
-        st.title(f"{torneo['nombre']} ({torneo['modalidad']})")
-
-    ronda_num = torneo["ronda_actual"]
-    rondas_totales = torneo["rondas_totales"]
-    ronda_obj = torneo["rondas"][ronda_num - 1]
-
-    estado_str = "TORNEO CULMINADO" if torneo.get("culminado") else f"Ronda {ronda_num} de {rondas_totales}"
-    st.info(f"**{estado_str}** | Meta: **{torneo['meta']}** pts | Atletas: **{len(torneo['atletas'])}**")
-
-    if ronda_obj.get("bye"):
-        st.success(f"BYE en Ronda {ronda_num}: **{ronda_obj['bye']}** (+1 JG, +{torneo['meta']} P+, +{torneo['meta'] // 2} P-)")
-
-    tab_mesas, tab_ranking = st.tabs(["Mesas y Resultados", "Tabla de Ranking"])
-
-    with tab_mesas:
-        for mesa in ronda_obj["mesas"]:
-            with st.container(border=True):
-                pareja_13 = f"{mesa['p1']} & {mesa['p3']}" if mesa["p3"] else mesa["p1"]
-                pareja_24 = f"{mesa['p2']} & {mesa['p4']}" if mesa["p4"] else mesa["p2"]
-                st.markdown(f"**Mesa {mesa['mesa']}:** {pareja_13}  vs  {pareja_24}")
-
-                c_p1, c_p2, c_btn = st.columns([2, 2, 2])
-                with c_p1:
-                    val_13 = st.number_input(
-                        f"Puntos {pareja_13}",
-                        min_value=0,
-                        max_value=999,
-                        value=int(mesa["pts_13"]),
-                        step=1,
-                        key=f"m_{torneo['id']}_{ronda_num}_{mesa['mesa']}_13",
-                        disabled=bool(torneo.get("culminado")),
-                    )
-                with c_p2:
-                    val_24 = st.number_input(
-                        f"Puntos {pareja_24}",
-                        min_value=0,
-                        max_value=999,
-                        value=int(mesa["pts_24"]),
-                        step=1,
-                        key=f"m_{torneo['id']}_{ronda_num}_{mesa['mesa']}_24",
-                        disabled=bool(torneo.get("culminado")),
-                    )
-                with c_btn:
-                    st.write("")
-                    st.write("")
-                    if st.button(
-                        "Guardar Mesa",
-                        key=f"btn_{torneo['id']}_{ronda_num}_{mesa['mesa']}",
-                        disabled=bool(torneo.get("culminado")),
-                        use_container_width=True,
-                    ):
-                        aplicar_resultado_mesa(torneo, mesa, int(val_13), int(val_24))
-                        persistir_ahora()
-                        st.rerun()
-
-        st.divider()
-        if not torneo.get("culminado"):
-            if ronda_num < rondas_totales:
-                if st.button("SIGUIENTE RONDA", type="primary", use_container_width=True):
-                    siguiente_num = ronda_num + 1
-                    nueva_ronda = generar_ronda(torneo, num_ronda=siguiente_num, es_ronda_1=False)
-                    torneo["rondas"].append(nueva_ronda)
-                    torneo["ronda_actual"] = siguiente_num
-                    persistir_ahora()
-                    st.rerun()
-            else:
-                if st.button("CULMINAR TORNEO", type="primary", use_container_width=True):
-                    torneo["culminado"] = True
-                    persistir_ahora()
-                    st.rerun()
-        else:
-            st.success("Este torneo ya ha culminado y permanece guardado en TORNEOS.")
-
-    with tab_ranking:
-        tabla_ordenada = ordenar_ranking(torneo["atletas"], ronda_actual=ronda_num)
-        filas = []
-        for pos, a in enumerate(tabla_ordenada, start=1):
-            filas.append(
-                {
-                    "Pos.": pos,
-                    "Atleta": a["nombre"],
-                    "JG": a["jg"],
-                    "JP": a["jp"],
-                    "AVE": calcular_ave(a),
-                    "P+": a["p_mas"],
-                    "P-": a["p_menos"],
-                    "DIF": a["p_mas"] - a["p_menos"],
-                }
-            )
-        st.dataframe(filas, use_container_width=True, hide_index=True)
