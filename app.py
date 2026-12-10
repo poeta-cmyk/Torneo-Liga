@@ -19,5 +19,10 @@ if not st.session_state.autenticado:
             st.error("Clave incorrecta.")
     st.stop()
 
-st.title("Programa")
-st.write("Acceso concedido.")
+st.title("Sistema creado por Franz Lameda")
+
+col1, col2 = st.columns(2)
+with col1:
+    st.button("TORNEOS", use_container_width=True)
+with col2:
+    st.button("NUEVO TORNEO", use_container_width=True)
