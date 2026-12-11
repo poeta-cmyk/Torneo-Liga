@@ -36,6 +36,13 @@ if st.session_state.vista == "inicio":
 elif st.session_state.vista == "nuevo_torneo":
     col1, col2 = st.columns(2)
     with col1:
-        st.button("Torneo Relámpago", use_container_width=True)
+        if st.button("Torneo Relámpago", use_container_width=True):
+            st.session_state.vista = "torneo_relampago"
+            st.rerun()
     with col2:
         st.button("Torneo Liga", use_container_width=True)
+
+elif st.session_state.vista == "torneo_relampago":
+    nombre_torneo = st.text_input("NOMBRE DEL TORNEO:")
+    meta_encuentro = st.selectbox("Meta del encuentro", [100, 200])
+    numero_rondas = st.selectbox("Número de rondas", [5, 6, 7, 8, 9])
