@@ -85,3 +85,5 @@ elif st.session_state.vista == "torneo_relampago":
 
     for i, atleta in enumerate(st.session_state.atletas, start=1):
         st.write(f"{i}. {atleta}")
+
+    st.button("GENERAR PRIMERA RONDA", use_container_width=True)
