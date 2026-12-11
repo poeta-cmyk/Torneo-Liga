@@ -7,6 +7,9 @@ CLAVE_CORRECTA = "POETA1479"
 if "autenticado" not in st.session_state:
     st.session_state.autenticado = False
 
+if "vista" not in st.session_state:
+    st.session_state.vista = "inicio"
+
 if not st.session_state.autenticado:
     st.title("Sistema creado por Franz Lameda")
     clave_ingresada = st.text_input("Ingrese la clave de acceso", type="password")
@@ -21,8 +24,18 @@ if not st.session_state.autenticado:
 
 st.title("Sistema creado por Franz Lameda")
 
-col1, col2 = st.columns(2)
-with col1:
-    st.button("TORNEOS", use_container_width=True)
-with col2:
-    st.button("NUEVO TORNEO", use_container_width=True)
+if st.session_state.vista == "inicio":
+    col1, col2 = st.columns(2)
+    with col1:
+        st.button("TORNEOS", use_container_width=True)
+    with col2:
+        if st.button("NUEVO TORNEO", use_container_width=True):
+            st.session_state.vista = "nuevo_torneo"
+            st.rerun()
+
+elif st.session_state.vista == "nuevo_torneo":
+    col1, col2 = st.columns(2)
+    with col1:
+        st.button("Torneo Relámpago", use_container_width=True)
+    with col2:
+        st.button("Torneo Liga", use_container_width=True)
