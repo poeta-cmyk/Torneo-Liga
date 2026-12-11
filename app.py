@@ -10,6 +10,16 @@ if "autenticado" not in st.session_state:
 if "vista" not in st.session_state:
     st.session_state.vista = "inicio"
 
+if "atletas" not in st.session_state:
+    st.session_state.atletas = []
+
+def agregar_atleta():
+    nombre = st.session_state.nuevo_atleta.strip()
+    if nombre:
+        st.session_state.atletas.append(nombre)
+        st.session_state.atletas.sort(key=lambda x: x.lower())
+    st.session_state.nuevo_atleta = ""
+
 if not st.session_state.autenticado:
     st.title("Sistema creado por Franz Lameda")
     clave_ingresada = st.text_input("Ingrese la clave de acceso", type="password")
@@ -46,3 +56,14 @@ elif st.session_state.vista == "torneo_relampago":
     nombre_torneo = st.text_input("NOMBRE DEL TORNEO:")
     meta_encuentro = st.selectbox("Meta del encuentro", [100, 200])
     numero_rondas = st.selectbox("Número de rondas", [5, 6, 7, 8, 9])
+
+    st.subheader("Atletas:")
+    st.text_input(
+        "Nombre del atleta",
+        key="nuevo_atleta",
+        on_change=agregar_atleta,
+        label_visibility="collapsed"
+    )
+
+    for i, atleta in enumerate(st.session_state.atletas, start=1):
+        st.write(f"{i}. {atleta}")
