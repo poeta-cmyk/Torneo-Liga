@@ -17,15 +17,20 @@ if "alerta_duplicado" not in st.session_state:
     st.session_state.alerta_duplicado = ""
 
 def agregar_atleta():
-    nombre = st.session_state.nuevo_atleta.strip()
-    if nombre:
-        if any(a.lower() == nombre.lower() for a in st.session_state.atletas):
-            st.session_state.alerta_duplicado = f"Ya existe: {nombre}"
-        else:
-            st.session_state.atletas.append(nombre)
-            st.session_state.atletas.sort(key=lambda x: x.lower())
-            st.session_state.alerta_duplicado = ""
+    nombre = " ".join(st.session_state.nuevo_atleta.strip().split())
     st.session_state.nuevo_atleta = ""
+    if not nombre:
+        return
+    ya_existe = any(
+        " ".join(a.strip().split()).lower() == nombre.lower()
+        for a in st.session_state.atletas
+    )
+    if ya_existe:
+        st.session_state.alerta_duplicado = f"Ya existe: {nombre}"
+    else:
+        st.session_state.atletas.append(nombre)
+        st.session_state.atletas.sort(key=lambda x: x.lower())
+        st.session_state.alerta_duplicado = ""
 
 if not st.session_state.autenticado:
     st.title("Sistema creado por Franz Lameda")
