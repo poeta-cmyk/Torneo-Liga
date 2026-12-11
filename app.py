@@ -78,7 +78,10 @@ elif st.session_state.vista == "torneo_relampago":
     )
 
     if st.session_state.alerta_duplicado:
-        st.caption(st.session_state.alerta_duplicado)
+        st.markdown(
+            f"<p style='color: #d92d20; font-weight: 700; font-size: 16px; margin: 4px 0 8px 0;'>{st.session_state.alerta_duplicado}</p>",
+            unsafe_allow_html=True
+        )
 
     for i, atleta in enumerate(st.session_state.atletas, start=1):
         st.write(f"{i}. {atleta}")
