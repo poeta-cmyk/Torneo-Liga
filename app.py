@@ -13,11 +13,18 @@ if "vista" not in st.session_state:
 if "atletas" not in st.session_state:
     st.session_state.atletas = []
 
+if "alerta_duplicado" not in st.session_state:
+    st.session_state.alerta_duplicado = ""
+
 def agregar_atleta():
     nombre = st.session_state.nuevo_atleta.strip()
     if nombre:
-        st.session_state.atletas.append(nombre)
-        st.session_state.atletas.sort(key=lambda x: x.lower())
+        if any(a.lower() == nombre.lower() for a in st.session_state.atletas):
+            st.session_state.alerta_duplicado = f"El nombre '{nombre}' ya existe."
+        else:
+            st.session_state.atletas.append(nombre)
+            st.session_state.atletas.sort(key=lambda x: x.lower())
+            st.session_state.alerta_duplicado = ""
     st.session_state.nuevo_atleta = ""
 
 if not st.session_state.autenticado:
@@ -54,16 +61,4 @@ elif st.session_state.vista == "nuevo_torneo":
 
 elif st.session_state.vista == "torneo_relampago":
     nombre_torneo = st.text_input("NOMBRE DEL TORNEO:")
-    meta_encuentro = st.selectbox("Meta del encuentro", [100, 200])
-    numero_rondas = st.selectbox("Número de rondas", [5, 6, 7, 8, 9])
-
-    st.subheader("Atletas:")
-    st.text_input(
-        "Nombre del atleta",
-        key="nuevo_atleta",
-        on_change=agregar_atleta,
-        label_visibility="collapsed"
-    )
-
-    for i, atleta in enumerate(st.session_state.atletas, start=1):
-        st.write(f"{i}. {atleta}")
+    meta
