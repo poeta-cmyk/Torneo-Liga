@@ -69,7 +69,7 @@ elif st.session_state.vista == "torneo_relampago":
     meta_encuentro = st.selectbox("Meta del encuentro", [100, 200])
     numero_rondas = st.selectbox("Número de rondas", [5, 6, 7, 8, 9])
 
-    st.subheader("Atletas:")
+    st.subheader(f"Atletas: {len(st.session_state.atletas)}")
     st.text_input(
         "Nombre del atleta",
         key="nuevo_atleta",
